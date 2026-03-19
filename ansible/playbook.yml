@@ -1,0 +1,38 @@
+---
+- name: Instalación de MariaDB Galera Cluster
+  hosts: galera_cluster
+  become: yes
+  tasks:
+    - name: Actualizar cache e instalar MariaDB y rsync
+      apt:
+        name: [mariadb-server, rsync, python3-pymysql]
+        state: present
+        update_cache: yes
+
+    - name: Copiar configuración de Galera
+      template:
+        src: galera.j2
+        dest: /etc/mysql/conf.d/galera.cnf
+
+    - name: Asegurar que MariaDB esté detenido antes del bootstrap
+      service:
+        name: mariadb
+        state: stopped
+
+- name: Inicializar el Cluster (Bootstrap)
+  hosts: nodo1
+  become: yes
+  tasks:
+    - name: Ejecutar galera_new_cluster en el Nodo 1
+      command: galera_new_cluster
+      args:
+        creates: /var/lib/mysql/grastate.dat
+
+- name: Unir Nodos Secundarios
+  hosts: nodo2,nodo3
+  become: yes
+  tasks:
+    - name: Iniciar MariaDB en nodos 2 y 3
+      service:
+        name: mariadb
+        state: started
